@@ -95,7 +95,6 @@ enum WebhookStatus {
   FAILED
 }
 
-
 enum AllocationStatus {
   PENDING
   APPROVED
@@ -123,13 +122,13 @@ enum ApprovalDecisionType {
 }
 
 model User {
-  id           String    @id @default(cuid())
-  email        String    @unique
-  name         String?
-  passwordHash String?
+  id              String    @id @default(cuid())
+  email           String    @unique
+  name            String?
+  passwordHash    String
   emailVerifiedAt DateTime?
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
 
   memberships Membership[]
   sessions    Session[]
@@ -156,21 +155,20 @@ model Organization {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  memberships Membership[]
-  projects    Project[]
-  budgets     Budget[]
-  tasks       Task[]
-  cards       Card[]
-  transactions CardTransaction[]
-  topUps      TopUp[]
-  evidence    Evidence[]
-  approvals   Approval[]
-  auditEvents AuditEvent[]
-  webhooks    WebhookEvent[]
-  allocations  FundAllocation[]
+  memberships   Membership[]
+  projects      Project[]
+  budgets       Budget[]
+  tasks         Task[]
+  cards         Card[]
+  transactions  CardTransaction[]
+  topUps        TopUp[]
+  evidence      Evidence[]
+  approvals     Approval[]
+  auditEvents   AuditEvent[]
+  webhooks      WebhookEvent[]
+  allocations   FundAllocation[]
   ledgerEntries FinancialLedgerEntry[]
   notifications Notification[]
-
 }
 
 model Membership {
@@ -186,24 +184,23 @@ model Membership {
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  assignedTasks Task[] @relation("TaskAssignee")
-  createdTasks  Task[] @relation("TaskCreator")
-  cards         Card[]
-  uploadedEvidence Evidence[] @relation("EvidenceUploader")
-  requestedApprovals Approval[] @relation("ApprovalRequester")
-  reviewedApprovals  Approval[] @relation("ApprovalReviewer")
-  auditEvents AuditEvent[]
+  assignedTasks       Task[]                 @relation("TaskAssignee")
+  createdTasks        Task[]                 @relation("TaskCreator")
+  cards               Card[]
+  uploadedEvidence    Evidence[]             @relation("EvidenceUploader")
+  requestedApprovals  Approval[]             @relation("ApprovalRequester")
+  reviewedApprovals   Approval[]             @relation("ApprovalReviewer")
+  auditEvents         AuditEvent[]
+  createdAllocations  FundAllocation[]       @relation("AllocationCreator")
+  approvedAllocations FundAllocation[]       @relation("AllocationApprover")
+  receivedAllocations FundAllocation[]       @relation("AllocationRecipient")
+  ledgerEntries       FinancialLedgerEntry[] @relation("LedgerActor")
+  approvalDecisions   ApprovalDecision[]
+  notifications       Notification[]
 
   @@unique([organizationId, userId])
   @@index([userId])
   @@index([organizationId, role])
-  createdAllocations  FundAllocation[] @relation("AllocationCreator")
-  approvedAllocations FundAllocation[] @relation("AllocationApprover")
-  receivedAllocations FundAllocation[] @relation("AllocationRecipient")
-  ledgerEntries       FinancialLedgerEntry[] @relation("LedgerActor")
-  approvalDecisions   ApprovalDecision[]
-  notifications      Notification[]
-
 }
 
 model Project {
@@ -218,17 +215,16 @@ model Project {
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
 
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  budgets      Budget[]
-  tasks        Task[]
-  cards        Card[]
-  transactions CardTransaction[]
+  organization  Organization           @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  budgets       Budget[]
+  tasks         Task[]
+  cards         Card[]
+  transactions  CardTransaction[]
+  allocations   FundAllocation[]
+  ledgerEntries FinancialLedgerEntry[]
 
   @@unique([organizationId, slug])
   @@index([organizationId, status])
-  allocations  FundAllocation[]
-  ledgerEntries FinancialLedgerEntry[]
-
 }
 
 model Budget {
@@ -244,15 +240,14 @@ model Budget {
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
 
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  project      Project?     @relation(fields: [projectId], references: [id], onDelete: SetNull)
-  tasks        Task[]
+  organization  Organization           @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  project       Project?               @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  tasks         Task[]
+  allocations   FundAllocation[]
+  ledgerEntries FinancialLedgerEntry[]
 
   @@index([organizationId, status])
   @@index([projectId])
-  allocations  FundAllocation[]
-  ledgerEntries FinancialLedgerEntry[]
-
 }
 
 model Task {
@@ -279,16 +274,15 @@ model Task {
   assignee     Membership?  @relation("TaskAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
   creator      Membership?  @relation("TaskCreator", fields: [createdById], references: [id], onDelete: SetNull)
 
-  evidence  Evidence[]
-  approvals Approval[]
+  evidence      Evidence[]
+  approvals     Approval[]
+  allocations   FundAllocation[]
+  ledgerEntries FinancialLedgerEntry[]
 
   @@index([organizationId, status])
   @@index([projectId])
   @@index([assignedToId])
   @@index([budgetId])
-  allocations  FundAllocation[]
-  ledgerEntries FinancialLedgerEntry[]
-
 }
 
 model Card {
@@ -311,15 +305,14 @@ model Card {
   project      Project?     @relation(fields: [projectId], references: [id], onDelete: SetNull)
   assignee     Membership?  @relation(fields: [assignedToId], references: [id], onDelete: SetNull)
 
-  transactions CardTransaction[]
-  topUps       TopUp[]
-  approvals    Approval[]
+  transactions  CardTransaction[]
+  topUps        TopUp[]
+  approvals     Approval[]
+  ledgerEntries FinancialLedgerEntry[]
 
   @@index([organizationId, status])
   @@index([assignedToId])
   @@index([projectId])
-  ledgerEntries FinancialLedgerEntry[]
-
 }
 
 model CardTransaction {
@@ -343,33 +336,31 @@ model CardTransaction {
   card         Card?        @relation(fields: [cardId], references: [id], onDelete: SetNull)
   project      Project?     @relation(fields: [projectId], references: [id], onDelete: SetNull)
 
-  evidence Evidence[]
+  evidence      Evidence[]
+  ledgerEntries FinancialLedgerEntry[]
 
   @@index([organizationId, occurredAt])
   @@index([cardId, status])
   @@index([projectId])
-  ledgerEntries FinancialLedgerEntry[]
-
 }
 
 model TopUp {
-  id                    String      @id @default(cuid())
-  organizationId        String
-  cardId                String?
-  providerReference     String?     @unique
-  amount                Decimal     @db.Decimal(18, 2)
-  currency              String      @default("USD")
-  status                TopUpStatus @default(PENDING)
-  createdAt             DateTime    @default(now())
-  updatedAt             DateTime    @updatedAt
+  id                String      @id @default(cuid())
+  organizationId    String
+  cardId            String?
+  providerReference String?     @unique
+  amount            Decimal     @db.Decimal(18, 2)
+  currency          String      @default("USD")
+  status            TopUpStatus @default(PENDING)
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime    @updatedAt
 
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  card         Card?        @relation(fields: [cardId], references: [id], onDelete: SetNull)
+  organization  Organization           @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  card          Card?                  @relation(fields: [cardId], references: [id], onDelete: SetNull)
+  ledgerEntries FinancialLedgerEntry[]
 
   @@index([organizationId, status])
   @@index([cardId])
-  ledgerEntries FinancialLedgerEntry[]
-
 }
 
 model Evidence {
@@ -413,17 +404,16 @@ model Approval {
   createdAt      DateTime       @default(now())
   updatedAt      DateTime       @updatedAt
 
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  task         Task?        @relation(fields: [taskId], references: [id], onDelete: Cascade)
-  card         Card?        @relation(fields: [cardId], references: [id], onDelete: Cascade)
-  requester    Membership   @relation("ApprovalRequester", fields: [requestedById], references: [id], onDelete: Restrict)
-  reviewer     Membership?  @relation("ApprovalReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  organization Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  task         Task?              @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  card         Card?              @relation(fields: [cardId], references: [id], onDelete: Cascade)
+  requester    Membership         @relation("ApprovalRequester", fields: [requestedById], references: [id], onDelete: Restrict)
+  reviewer     Membership?        @relation("ApprovalReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  decisions    ApprovalDecision[]
 
   @@index([organizationId, status])
   @@index([taskId])
   @@index([cardId])
-  decisions ApprovalDecision[]
-
 }
 
 model AuditEvent {
@@ -447,23 +437,22 @@ model AuditEvent {
 }
 
 model WebhookEvent {
-  id             String        @id @default(cuid())
-  organizationId String?
-  provider       String        @default("VIBED")
-  providerEventId String?      @unique
-  eventType      String
-  status         WebhookStatus @default(RECEIVED)
-  payload        Json
-  errorMessage   String?
-  receivedAt     DateTime      @default(now())
-  processedAt    DateTime?
+  id              String        @id @default(cuid())
+  organizationId  String?
+  provider        String        @default("VIBED")
+  providerEventId String?       @unique
+  eventType       String
+  status          WebhookStatus @default(RECEIVED)
+  payload         Json
+  errorMessage    String?
+  receivedAt      DateTime      @default(now())
+  processedAt     DateTime?
 
   organization Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
 
   @@index([provider, eventType])
   @@index([status, receivedAt])
 }
-
 
 model FundAllocation {
   id             String           @id @default(cuid())
@@ -488,8 +477,8 @@ model FundAllocation {
   project      Project?     @relation(fields: [projectId], references: [id], onDelete: SetNull)
   task         Task?        @relation(fields: [taskId], references: [id], onDelete: SetNull)
   recipient    Membership?  @relation("AllocationRecipient", fields: [recipientId], references: [id], onDelete: SetNull)
-  creator      Membership  @relation("AllocationCreator", fields: [createdById], references: [id], onDelete: Restrict)
-  approver     Membership? @relation("AllocationApprover", fields: [approvedById], references: [id], onDelete: SetNull)
+  creator      Membership   @relation("AllocationCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  approver     Membership?  @relation("AllocationApprover", fields: [approvedById], references: [id], onDelete: SetNull)
 
   @@index([organizationId, status])
   @@index([budgetId, status])
@@ -500,34 +489,34 @@ model FundAllocation {
 }
 
 model FinancialLedgerEntry {
-  id                 String          @id @default(cuid())
-  organizationId     String
-  budgetId           String?
-  projectId          String?
-  taskId             String?
-  cardId             String?
-  transactionId      String?
-  topUpId            String?
-  actorId            String?
-  entryType          LedgerEntryType
-  direction          LedgerDirection
-  amount             Decimal         @db.Decimal(18, 2)
-  currency           String          @default("USD")
-  description        String
-  externalReference  String?
-  idempotencyKey     String?         @unique
-  metadata           Json?
-  occurredAt         DateTime        @default(now())
-  createdAt          DateTime        @default(now())
+  id                String          @id @default(cuid())
+  organizationId    String
+  budgetId          String?
+  projectId         String?
+  taskId            String?
+  cardId            String?
+  transactionId     String?
+  topUpId           String?
+  actorId           String?
+  entryType         LedgerEntryType
+  direction         LedgerDirection
+  amount            Decimal         @db.Decimal(18, 2)
+  currency          String          @default("USD")
+  description       String
+  externalReference String?
+  idempotencyKey    String?         @unique
+  metadata          Json?
+  occurredAt        DateTime        @default(now())
+  createdAt         DateTime        @default(now())
 
-  organization Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  budget       Budget?         @relation(fields: [budgetId], references: [id], onDelete: SetNull)
-  project      Project?        @relation(fields: [projectId], references: [id], onDelete: SetNull)
-  task         Task?           @relation(fields: [taskId], references: [id], onDelete: SetNull)
-  card         Card?           @relation(fields: [cardId], references: [id], onDelete: SetNull)
+  organization Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  budget       Budget?          @relation(fields: [budgetId], references: [id], onDelete: SetNull)
+  project      Project?         @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  task         Task?            @relation(fields: [taskId], references: [id], onDelete: SetNull)
+  card         Card?            @relation(fields: [cardId], references: [id], onDelete: SetNull)
   transaction  CardTransaction? @relation(fields: [transactionId], references: [id], onDelete: SetNull)
-  topUp        TopUp?          @relation(fields: [topUpId], references: [id], onDelete: SetNull)
-  actor        Membership?    @relation("LedgerActor", fields: [actorId], references: [id], onDelete: SetNull)
+  topUp        TopUp?           @relation(fields: [topUpId], references: [id], onDelete: SetNull)
+  actor        Membership?      @relation("LedgerActor", fields: [actorId], references: [id], onDelete: SetNull)
 
   @@index([organizationId, occurredAt])
   @@index([budgetId, occurredAt])
@@ -539,22 +528,22 @@ model FinancialLedgerEntry {
 }
 
 model ApprovalDecision {
-  id           String               @id @default(cuid())
-  approvalId   String
-  decidedById  String
-  decision     ApprovalDecisionType
-  note         String?
-  createdAt    DateTime             @default(now())
+  id          String               @id @default(cuid())
+  approvalId  String
+  decidedById String
+  decision    ApprovalDecisionType
+  note        String?
+  createdAt   DateTime             @default(now())
 
-  approval  Approval   @relation(fields: [approvalId], references: [id], onDelete: Cascade)
-  decider   Membership @relation(fields: [decidedById], references: [id], onDelete: Restrict)
+  approval Approval   @relation(fields: [approvalId], references: [id], onDelete: Cascade)
+  decider  Membership @relation(fields: [decidedById], references: [id], onDelete: Restrict)
 
   @@index([approvalId, createdAt])
   @@index([decidedById])
 }
 
 model Notification {
-  id             String      @id @default(cuid())
+  id             String    @id @default(cuid())
   organizationId String
   recipientId    String
   type           String
@@ -563,11 +552,22 @@ model Notification {
   link           String?
   metadata       Json?
   readAt         DateTime?
-  createdAt      DateTime    @default(now())
+  createdAt      DateTime  @default(now())
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   recipient    Membership   @relation(fields: [recipientId], references: [id], onDelete: Cascade)
 
   @@index([recipientId, readAt, createdAt])
   @@index([organizationId, createdAt])
+}
+
+model LoginRateLimit {
+  id              String    @id @default(cuid())
+  keyHash         String    @unique
+  attempts        Int       @default(0)
+  windowStartedAt DateTime  @default(now())
+  blockedUntil    DateTime?
+  updatedAt       DateTime  @updatedAt
+
+  @@index([blockedUntil])
 }
