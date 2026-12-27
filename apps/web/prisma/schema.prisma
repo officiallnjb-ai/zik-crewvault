@@ -1,0 +1,573 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum MemberRole {
+  OWNER
+  ADMIN
+  MANAGER
+  FINANCE
+  EMPLOYEE
+  VIEWER
+}
+
+enum MemberStatus {
+  ACTIVE
+  INVITED
+  SUSPENDED
+}
+
+enum ProjectStatus {
+  PLANNING
+  ACTIVE
+  ON_HOLD
+  COMPLETED
+  CANCELLED
+}
+
+enum BudgetStatus {
+  DRAFT
+  ACTIVE
+  EXHAUSTED
+  CLOSED
+}
+
+enum TaskStatus {
+  BACKLOG
+  TODO
+  IN_PROGRESS
+  SUBMITTED
+  COMPLETED
+  BLOCKED
+  CANCELLED
+}
+
+enum CardStatus {
+  PENDING
+  ACTIVE
+  FROZEN
+  FAILED
+  TERMINATED
+}
+
+enum CardType {
+  STANDARD
+  ONLINE_ONLY
+}
+
+enum TransactionStatus {
+  PENDING
+  COMPLETED
+  DECLINED
+  REVERSED
+  REFUNDED
+}
+
+enum ApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+enum EvidenceStatus {
+  SUBMITTED
+  ASSESSMENT_REQUIRED
+  ACCEPTED
+  REJECTED
+}
+
+enum TopUpStatus {
+  PENDING
+  COMPLETED
+  FAILED
+  REVERSED
+}
+
+enum WebhookStatus {
+  RECEIVED
+  PROCESSED
+  FAILED
+}
+
+
+enum AllocationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+enum LedgerEntryType {
+  FUNDING
+  ALLOCATION
+  CARD_SPEND
+  REFUND
+  REVERSAL
+  ADJUSTMENT
+}
+
+enum LedgerDirection {
+  CREDIT
+  DEBIT
+}
+
+enum ApprovalDecisionType {
+  APPROVED
+  REJECTED
+}
+
+model User {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  name         String?
+  passwordHash String?
+  emailVerifiedAt DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  memberships Membership[]
+  sessions    Session[]
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  tokenHash String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model Organization {
+  id        String   @id @default(cuid())
+  name      String
+  slug      String   @unique
+  currency  String   @default("USD")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  memberships Membership[]
+  projects    Project[]
+  budgets     Budget[]
+  tasks       Task[]
+  cards       Card[]
+  transactions CardTransaction[]
+  topUps      TopUp[]
+  evidence    Evidence[]
+  approvals   Approval[]
+  auditEvents AuditEvent[]
+  webhooks    WebhookEvent[]
+  allocations  FundAllocation[]
+  ledgerEntries FinancialLedgerEntry[]
+  notifications Notification[]
+
+}
+
+model Membership {
+  id             String       @id @default(cuid())
+  organizationId String
+  userId         String
+  role           MemberRole   @default(EMPLOYEE)
+  status         MemberStatus @default(INVITED)
+  joinedAt       DateTime?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  assignedTasks Task[] @relation("TaskAssignee")
+  createdTasks  Task[] @relation("TaskCreator")
+  cards         Card[]
+  uploadedEvidence Evidence[] @relation("EvidenceUploader")
+  requestedApprovals Approval[] @relation("ApprovalRequester")
+  reviewedApprovals  Approval[] @relation("ApprovalReviewer")
+  auditEvents AuditEvent[]
+
+  @@unique([organizationId, userId])
+  @@index([userId])
+  @@index([organizationId, role])
+  createdAllocations  FundAllocation[] @relation("AllocationCreator")
+  approvedAllocations FundAllocation[] @relation("AllocationApprover")
+  receivedAllocations FundAllocation[] @relation("AllocationRecipient")
+  ledgerEntries       FinancialLedgerEntry[] @relation("LedgerActor")
+  approvalDecisions   ApprovalDecision[]
+  notifications      Notification[]
+
+}
+
+model Project {
+  id             String        @id @default(cuid())
+  organizationId String
+  name           String
+  slug           String
+  description    String?
+  status         ProjectStatus @default(PLANNING)
+  startDate      DateTime?
+  endDate        DateTime?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  budgets      Budget[]
+  tasks        Task[]
+  cards        Card[]
+  transactions CardTransaction[]
+
+  @@unique([organizationId, slug])
+  @@index([organizationId, status])
+  allocations  FundAllocation[]
+  ledgerEntries FinancialLedgerEntry[]
+
+}
+
+model Budget {
+  id             String       @id @default(cuid())
+  organizationId String
+  projectId      String?
+  name           String
+  amount         Decimal      @db.Decimal(18, 2)
+  currency       String       @default("USD")
+  status         BudgetStatus @default(DRAFT)
+  startsAt       DateTime?
+  endsAt         DateTime?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  project      Project?     @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  tasks        Task[]
+
+  @@index([organizationId, status])
+  @@index([projectId])
+  allocations  FundAllocation[]
+  ledgerEntries FinancialLedgerEntry[]
+
+}
+
+model Task {
+  id             String     @id @default(cuid())
+  organizationId String
+  projectId      String
+  budgetId       String?
+  assignedToId   String?
+  createdById    String?
+  title          String
+  description    String?
+  status         TaskStatus @default(TODO)
+  budgetAmount   Decimal?   @db.Decimal(18, 2)
+  currency       String     @default("USD")
+  dueAt          DateTime?
+  submittedAt    DateTime?
+  completedAt    DateTime?
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  project      Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  budget       Budget?      @relation(fields: [budgetId], references: [id], onDelete: SetNull)
+  assignee     Membership?  @relation("TaskAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+  creator      Membership?  @relation("TaskCreator", fields: [createdById], references: [id], onDelete: SetNull)
+
+  evidence  Evidence[]
+  approvals Approval[]
+
+  @@index([organizationId, status])
+  @@index([projectId])
+  @@index([assignedToId])
+  @@index([budgetId])
+  allocations  FundAllocation[]
+  ledgerEntries FinancialLedgerEntry[]
+
+}
+
+model Card {
+  id             String     @id @default(cuid())
+  organizationId String
+  projectId      String?
+  assignedToId   String?
+  provider       String     @default("VIBED")
+  providerCardId String?    @unique
+  type           CardType   @default(STANDARD)
+  status         CardStatus @default(PENDING)
+  last4          String?
+  brand          String?
+  currency       String     @default("USD")
+  displayName    String?
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  project      Project?     @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  assignee     Membership?  @relation(fields: [assignedToId], references: [id], onDelete: SetNull)
+
+  transactions CardTransaction[]
+  topUps       TopUp[]
+  approvals    Approval[]
+
+  @@index([organizationId, status])
+  @@index([assignedToId])
+  @@index([projectId])
+  ledgerEntries FinancialLedgerEntry[]
+
+}
+
+model CardTransaction {
+  id                    String            @id @default(cuid())
+  organizationId        String
+  cardId                String?
+  projectId             String?
+  providerTransactionId String?           @unique
+  merchantName          String?
+  merchantCategory      String?
+  amount                Decimal           @db.Decimal(18, 2)
+  currency              String            @default("USD")
+  status                TransactionStatus @default(PENDING)
+  reference             String?
+  occurredAt            DateTime?
+  rawMetadata           Json?
+  createdAt             DateTime          @default(now())
+  updatedAt             DateTime          @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  card         Card?        @relation(fields: [cardId], references: [id], onDelete: SetNull)
+  project      Project?     @relation(fields: [projectId], references: [id], onDelete: SetNull)
+
+  evidence Evidence[]
+
+  @@index([organizationId, occurredAt])
+  @@index([cardId, status])
+  @@index([projectId])
+  ledgerEntries FinancialLedgerEntry[]
+
+}
+
+model TopUp {
+  id                    String      @id @default(cuid())
+  organizationId        String
+  cardId                String?
+  providerReference     String?     @unique
+  amount                Decimal     @db.Decimal(18, 2)
+  currency              String      @default("USD")
+  status                TopUpStatus @default(PENDING)
+  createdAt             DateTime    @default(now())
+  updatedAt             DateTime    @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  card         Card?        @relation(fields: [cardId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, status])
+  @@index([cardId])
+  ledgerEntries FinancialLedgerEntry[]
+
+}
+
+model Evidence {
+  id             String         @id @default(cuid())
+  organizationId String
+  taskId         String?
+  transactionId  String?
+  uploadedById   String
+  storageKey     String
+  fileName       String
+  mimeType       String
+  sha256         String
+  status         EvidenceStatus @default(SUBMITTED)
+  assessmentNote String?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  organization Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  task         Task?            @relation(fields: [taskId], references: [id], onDelete: SetNull)
+  transaction  CardTransaction? @relation(fields: [transactionId], references: [id], onDelete: SetNull)
+  uploader     Membership       @relation("EvidenceUploader", fields: [uploadedById], references: [id], onDelete: Restrict)
+
+  @@index([organizationId, status])
+  @@index([taskId])
+  @@index([transactionId])
+  @@index([uploadedById])
+}
+
+model Approval {
+  id             String         @id @default(cuid())
+  organizationId String
+  taskId         String?
+  cardId         String?
+  requestedById  String
+  reviewedById   String?
+  status         ApprovalStatus @default(PENDING)
+  requestType    String
+  note           String?
+  decisionNote   String?
+  decidedAt      DateTime?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  task         Task?        @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  card         Card?        @relation(fields: [cardId], references: [id], onDelete: Cascade)
+  requester    Membership   @relation("ApprovalRequester", fields: [requestedById], references: [id], onDelete: Restrict)
+  reviewer     Membership?  @relation("ApprovalReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, status])
+  @@index([taskId])
+  @@index([cardId])
+  decisions ApprovalDecision[]
+
+}
+
+model AuditEvent {
+  id             String   @id @default(cuid())
+  organizationId String
+  actorId        String?
+  action         String
+  entityType     String
+  entityId       String
+  before         Json?
+  after          Json?
+  metadata       Json?
+  createdAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  actor        Membership?  @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, createdAt])
+  @@index([entityType, entityId])
+  @@index([actorId])
+}
+
+model WebhookEvent {
+  id             String        @id @default(cuid())
+  organizationId String?
+  provider       String        @default("VIBED")
+  providerEventId String?      @unique
+  eventType      String
+  status         WebhookStatus @default(RECEIVED)
+  payload        Json
+  errorMessage   String?
+  receivedAt     DateTime      @default(now())
+  processedAt    DateTime?
+
+  organization Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+
+  @@index([provider, eventType])
+  @@index([status, receivedAt])
+}
+
+
+model FundAllocation {
+  id             String           @id @default(cuid())
+  organizationId String
+  budgetId       String
+  projectId      String?
+  taskId         String?
+  recipientId    String?
+  createdById    String
+  approvedById   String?
+  amount         Decimal          @db.Decimal(18, 2)
+  currency       String           @default("USD")
+  status         AllocationStatus @default(PENDING)
+  purpose        String
+  decisionNote   String?
+  approvedAt     DateTime?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  budget       Budget       @relation(fields: [budgetId], references: [id], onDelete: Restrict)
+  project      Project?     @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  task         Task?        @relation(fields: [taskId], references: [id], onDelete: SetNull)
+  recipient    Membership?  @relation("AllocationRecipient", fields: [recipientId], references: [id], onDelete: SetNull)
+  creator      Membership  @relation("AllocationCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  approver     Membership? @relation("AllocationApprover", fields: [approvedById], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, status])
+  @@index([budgetId, status])
+  @@index([projectId])
+  @@index([taskId])
+  @@index([recipientId])
+  @@index([createdById])
+}
+
+model FinancialLedgerEntry {
+  id                 String          @id @default(cuid())
+  organizationId     String
+  budgetId           String?
+  projectId          String?
+  taskId             String?
+  cardId             String?
+  transactionId      String?
+  topUpId            String?
+  actorId            String?
+  entryType          LedgerEntryType
+  direction          LedgerDirection
+  amount             Decimal         @db.Decimal(18, 2)
+  currency           String          @default("USD")
+  description        String
+  externalReference  String?
+  idempotencyKey     String?         @unique
+  metadata           Json?
+  occurredAt         DateTime        @default(now())
+  createdAt          DateTime        @default(now())
+
+  organization Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  budget       Budget?         @relation(fields: [budgetId], references: [id], onDelete: SetNull)
+  project      Project?        @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  task         Task?           @relation(fields: [taskId], references: [id], onDelete: SetNull)
+  card         Card?           @relation(fields: [cardId], references: [id], onDelete: SetNull)
+  transaction  CardTransaction? @relation(fields: [transactionId], references: [id], onDelete: SetNull)
+  topUp        TopUp?          @relation(fields: [topUpId], references: [id], onDelete: SetNull)
+  actor        Membership?    @relation("LedgerActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, occurredAt])
+  @@index([budgetId, occurredAt])
+  @@index([projectId, occurredAt])
+  @@index([taskId])
+  @@index([cardId])
+  @@index([transactionId])
+  @@index([entryType, direction])
+}
+
+model ApprovalDecision {
+  id           String               @id @default(cuid())
+  approvalId   String
+  decidedById  String
+  decision     ApprovalDecisionType
+  note         String?
+  createdAt    DateTime             @default(now())
+
+  approval  Approval   @relation(fields: [approvalId], references: [id], onDelete: Cascade)
+  decider   Membership @relation(fields: [decidedById], references: [id], onDelete: Restrict)
+
+  @@index([approvalId, createdAt])
+  @@index([decidedById])
+}
+
+model Notification {
+  id             String      @id @default(cuid())
+  organizationId String
+  recipientId    String
+  type           String
+  title          String
+  body           String
+  link           String?
+  metadata       Json?
+  readAt         DateTime?
+  createdAt      DateTime    @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  recipient    Membership   @relation(fields: [recipientId], references: [id], onDelete: Cascade)
+
+  @@index([recipientId, readAt, createdAt])
+  @@index([organizationId, createdAt])
+}
