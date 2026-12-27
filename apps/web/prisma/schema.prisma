@@ -148,6 +148,8 @@ model Session {
 }
 
 model Organization {
+  invitations OrganizationInvitation[]
+
   id        String   @id @default(cuid())
   name      String
   slug      String   @unique
@@ -172,6 +174,8 @@ model Organization {
 }
 
 model Membership {
+  sentInvitations OrganizationInvitation[]
+
   id             String       @id @default(cuid())
   organizationId String
   userId         String
@@ -570,4 +574,22 @@ model LoginRateLimit {
   updatedAt       DateTime  @updatedAt
 
   @@index([blockedUntil])
+}
+
+model OrganizationInvitation {
+  id                    String       @id @default(cuid())
+  organizationId        String
+  invitedByMembershipId String
+  email                 String
+  role                  MemberRole
+  tokenHash             String       @unique
+  expiresAt             DateTime
+  acceptedAt            DateTime?
+  revokedAt             DateTime?
+  createdAt             DateTime     @default(now())
+  organization          Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  invitedBy             Membership   @relation(fields: [invitedByMembershipId], references: [id], onDelete: Restrict)
+
+  @@index([organizationId, email])
+  @@index([organizationId, expiresAt])
 }

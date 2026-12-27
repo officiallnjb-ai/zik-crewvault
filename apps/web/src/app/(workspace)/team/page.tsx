@@ -1,5 +1,5 @@
-import { WorkspacePage } from "@/components/workspace-page";
+import { TeamManagement } from "@/components/team-management";
 
 export default function Page() {
-  return <WorkspacePage page="team" />;
+  return <TeamManagement />;
 }

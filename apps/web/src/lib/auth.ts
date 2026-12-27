@@ -142,13 +142,6 @@ export async function getCurrentUser() {
     return null;
   }
 
-  if (session.user.memberships.length === 0) {
-    await prisma.session.deleteMany({
-      where: { id: session.id },
-    });
-    return null;
-  }
-
   return session.user;
 }
 
