@@ -82,7 +82,6 @@ export function FinanceWorkspace() {
   const [budgetId, setBudgetId] = useState("");
   const [amount, setAmount] = useState("");
   const [purpose, setPurpose] = useState("");
-  const [currency, setCurrency] = useState("USD");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -269,9 +268,7 @@ export function FinanceWorkspace() {
               <select
                 value={budgetId}
                 onChange={(event) => {
-                  const selected = summary.budgets.find((item) => item.id === event.target.value);
                   setBudgetId(event.target.value);
-                  if (selected) setCurrency(selected.currency);
                 }}
                 required
               >

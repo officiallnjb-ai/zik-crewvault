@@ -303,6 +303,7 @@ model Card {
   brand          String?
   currency       String     @default("USD")
   displayName    String?
+  idempotencyKey String?
   createdAt      DateTime   @default(now())
   updatedAt      DateTime   @updatedAt
 
@@ -315,6 +316,7 @@ model Card {
   approvals     Approval[]
   ledgerEntries FinancialLedgerEntry[]
 
+  @@unique([organizationId, idempotencyKey])
   @@index([organizationId, status])
   @@index([assignedToId])
   @@index([projectId])
@@ -357,6 +359,7 @@ model TopUp {
   amount            Decimal     @db.Decimal(18, 2)
   currency          String      @default("USD")
   status            TopUpStatus @default(PENDING)
+  idempotencyKey    String?
   createdAt         DateTime    @default(now())
   updatedAt         DateTime    @updatedAt
 
@@ -364,6 +367,7 @@ model TopUp {
   card          Card?                  @relation(fields: [cardId], references: [id], onDelete: SetNull)
   ledgerEntries FinancialLedgerEntry[]
 
+  @@unique([organizationId, idempotencyKey])
   @@index([organizationId, status])
   @@index([cardId])
 }

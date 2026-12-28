@@ -1,5 +1,5 @@
-import { WorkspacePage } from "@/components/workspace-page";
+import { CardsWorkspace } from "@/components/cards-workspace";
 
 export default function Page() {
-  return <WorkspacePage page="cards" />;
+  return <CardsWorkspace />;
 }
