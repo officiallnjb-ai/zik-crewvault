@@ -76,10 +76,36 @@ export async function POST(
     }, { status: topup.status === "COMPLETED" ? 200 : 202 });
   }
 
-  // Standard-card minimums from the documented provider rules.
-  // Online-only minimum is deliberately not guessed; VIBED validates it.
+  // Only one unresolved top-up per card is allowed. This makes a
+  // topup.completed/topup.failed webhook without a provider reference
+  // safely matchable to exactly one pending local operation.
+  const pendingTopup = await prisma.topUp.findFirst({
+    where: {
+      cardId: card.id,
+      organizationId,
+      status: "PENDING",
+    },
+    select: { id: true, amount: true },
+  });
+
+  if (pendingTopup) {
+    return NextResponse.json(
+      {
+        error: "A top-up for this card is already processing.",
+        topupId: pendingTopup.id,
+        status: "PENDING",
+      },
+      { status: 409 },
+    );
+  }
+
+  // Failed attempts do not count as a successful first top-up.
   const previousTopups = await prisma.topUp.count({
-    where: { cardId: card.id, organizationId },
+    where: {
+      cardId: card.id,
+      organizationId,
+      status: { not: "FAILED" },
+    },
   });
   const minimum = card.type === "ONLINE_ONLY"
     ? 5
