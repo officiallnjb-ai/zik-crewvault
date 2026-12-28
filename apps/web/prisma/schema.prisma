@@ -157,20 +157,21 @@ model Organization {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  memberships   Membership[]
-  projects      Project[]
-  budgets       Budget[]
-  tasks         Task[]
-  cards         Card[]
-  transactions  CardTransaction[]
-  topUps        TopUp[]
-  evidence      Evidence[]
-  approvals     Approval[]
-  auditEvents   AuditEvent[]
-  webhooks      WebhookEvent[]
-  allocations   FundAllocation[]
-  ledgerEntries FinancialLedgerEntry[]
-  notifications Notification[]
+  memberships    Membership[]
+  projects       Project[]
+  budgets        Budget[]
+  tasks          Task[]
+  cards          Card[]
+  transactions   CardTransaction[]
+  topUps         TopUp[]
+  evidence       Evidence[]
+  approvals      Approval[]
+  auditEvents    AuditEvent[]
+  webhooks       WebhookEvent[]
+  allocations    FundAllocation[]
+  ledgerEntries  FinancialLedgerEntry[]
+  notifications  Notification[]
+  ledgerJournals FinancialLedgerJournal[]
 }
 
 model Membership {
@@ -467,6 +468,7 @@ model FundAllocation {
   recipientId    String?
   createdById    String
   approvedById   String?
+  idempotencyKey String?          @unique
   amount         Decimal          @db.Decimal(18, 2)
   currency       String           @default("USD")
   status         AllocationStatus @default(PENDING)
@@ -513,14 +515,17 @@ model FinancialLedgerEntry {
   occurredAt        DateTime        @default(now())
   createdAt         DateTime        @default(now())
 
-  organization Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  budget       Budget?          @relation(fields: [budgetId], references: [id], onDelete: SetNull)
-  project      Project?         @relation(fields: [projectId], references: [id], onDelete: SetNull)
-  task         Task?            @relation(fields: [taskId], references: [id], onDelete: SetNull)
-  card         Card?            @relation(fields: [cardId], references: [id], onDelete: SetNull)
-  transaction  CardTransaction? @relation(fields: [transactionId], references: [id], onDelete: SetNull)
-  topUp        TopUp?           @relation(fields: [topUpId], references: [id], onDelete: SetNull)
-  actor        Membership?      @relation("LedgerActor", fields: [actorId], references: [id], onDelete: SetNull)
+  organization Organization           @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  budget       Budget?                @relation(fields: [budgetId], references: [id], onDelete: SetNull)
+  project      Project?               @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  task         Task?                  @relation(fields: [taskId], references: [id], onDelete: SetNull)
+  card         Card?                  @relation(fields: [cardId], references: [id], onDelete: SetNull)
+  transaction  CardTransaction?       @relation(fields: [transactionId], references: [id], onDelete: SetNull)
+  topUp        TopUp?                 @relation(fields: [topUpId], references: [id], onDelete: SetNull)
+  actor        Membership?            @relation("LedgerActor", fields: [actorId], references: [id], onDelete: SetNull)
+  journalId    String
+  accountCode  String
+  journal      FinancialLedgerJournal @relation(fields: [journalId], references: [id], onDelete: Restrict)
 
   @@index([organizationId, occurredAt])
   @@index([budgetId, occurredAt])
@@ -529,6 +534,7 @@ model FinancialLedgerEntry {
   @@index([cardId])
   @@index([transactionId])
   @@index([entryType, direction])
+  @@index([journalId])
 }
 
 model ApprovalDecision {
@@ -592,4 +598,18 @@ model OrganizationInvitation {
 
   @@index([organizationId, email])
   @@index([organizationId, expiresAt])
+}
+
+model FinancialLedgerJournal {
+  id             String   @id @default(cuid())
+  organizationId String
+  idempotencyKey String   @unique
+  description    String
+  reference      String?
+  createdAt      DateTime @default(now())
+
+  organization Organization           @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  entries      FinancialLedgerEntry[]
+
+  @@index([organizationId, createdAt])
 }
