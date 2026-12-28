@@ -1,5 +1,5 @@
-import { WorkspacePage } from "@/components/workspace-page";
+import { OperationsManagement } from "@/components/operations-management";
 
 export default function Page() {
-  return <WorkspacePage page="finance" />;
+  return <OperationsManagement kind="budgets" />;
 }
