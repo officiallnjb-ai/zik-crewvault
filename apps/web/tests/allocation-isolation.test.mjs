@@ -12,7 +12,11 @@ test("allocation transactions use serializable isolation", () => {
 });
 
 test("allocation approval retains remaining-budget validation", () => {
-  assert.match(route, /availableBudgetMinor/);
+  const patchStart = route.indexOf("export async function PATCH");
+  assert.notEqual(patchStart, -1);
+  const patchRoute = route.slice(patchStart);
+  assert.match(patchRoute, /isolationLevel:\s*["']Serializable["']/);
+  assert.match(patchRoute, /availableBudgetMinor/);
   assert.match(route, /BUDGET_AVAILABLE/);
 });
 
