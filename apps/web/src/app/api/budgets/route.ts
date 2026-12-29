@@ -3,7 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { authorizeOrganizationAction } from "@/lib/authorization";
 import { hasSameOrigin } from "@/lib/auth";
-import { isValidDateRange } from "@/lib/operations-validation";
+import { canCloseBudget, isValidDateRange } from "@/lib/operations-validation";
 
 const CreateSchema = z.object({
   organizationId: z.string().min(1).max(128),
@@ -142,6 +142,26 @@ export async function PATCH(request: Request) {
   }
   if (data.action === "close" && existing.status !== "ACTIVE") {
     return NextResponse.json({ error: "Only active budgets can be closed." }, { status: 409 });
+  }
+
+  if (data.action === "close") {
+    const pendingAllocations = await prisma.fundAllocation.count({
+      where: {
+        organizationId: data.organizationId,
+        budgetId: existing.id,
+        status: "PENDING",
+      },
+    });
+
+    if (!canCloseBudget(pendingAllocations)) {
+      return NextResponse.json(
+        {
+          error: "This budget cannot be closed while allocation requests are pending.",
+          pendingAllocations,
+        },
+        { status: 409 },
+      );
+    }
   }
   if (data.action === "update" && existing.status !== "DRAFT") {
     return NextResponse.json({ error: "Only draft budgets can be edited." }, { status: 409 });
