@@ -21,7 +21,7 @@ export async function sendTransactionalEmail(input: {
   try {
     const response = await fetch("https://api.resend.com/emails", {
       method: "POST",
-      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json", "Accept": "application/json", "User-Agent": "ZIK-CREWVAULT-Mailer/1.0" },
       body: JSON.stringify({ from, to: [input.to], subject: input.subject, html: input.html, text: input.text }),
       cache: "no-store",
     });
