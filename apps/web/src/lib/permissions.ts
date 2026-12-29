@@ -6,6 +6,7 @@ export type Permission =
   | "projects:read" | "projects:create" | "projects:update" | "projects:approve"
   | "budgets:read" | "budgets:create" | "budgets:approve"
   | "allocations:request"
+  | "expenses:read" | "expenses:submit" | "expenses:review"
   | "tasks:read_all" | "tasks:read_assigned" | "tasks:create" | "tasks:assign"
   | "tasks:update_assigned" | "tasks:review"
   | "evidence:read" | "evidence:submit" | "evidence:review"
@@ -14,6 +15,7 @@ export type Permission =
 
 export const ROLE_PERMISSIONS = {
   OWNER: [
+    "expenses:read", "expenses:submit", "expenses:review",
     "organization:manage", "members:manage",
     "projects:read", "projects:create", "projects:update", "projects:approve",
     "budgets:read", "budgets:create", "budgets:approve",
@@ -24,6 +26,7 @@ export const ROLE_PERMISSIONS = {
     "reports:read", "audit:read",
   ],
   ADMIN: [
+    "expenses:read", "expenses:review",
     "members:manage",
     "projects:read", "projects:create", "projects:update",
     "budgets:read", "budgets:create", "allocations:request",
@@ -31,22 +34,26 @@ export const ROLE_PERMISSIONS = {
     "evidence:read", "finance:read", "reports:read", "audit:read",
   ],
   MANAGER: [
+    "expenses:read", "expenses:review",
     "projects:read", "projects:create", "projects:update",
     "budgets:read", "budgets:create", "allocations:request",
     "tasks:read_all", "tasks:create", "tasks:assign", "tasks:review",
     "evidence:read", "evidence:review", "reports:read",
   ],
   FINANCE: [
+    "expenses:read", "expenses:review",
     "projects:read", "budgets:read",
     "evidence:read", "finance:read", "finance:manage",
     "allocations:request",
     "reports:read", "audit:read",
   ],
   EMPLOYEE: [
+    "expenses:read", "expenses:submit",
     "projects:read", "tasks:read_assigned", "tasks:update_assigned",
     "evidence:read", "evidence:submit",
   ],
   VIEWER: [
+    "expenses:read",
     "projects:read", "budgets:read", "tasks:read_all",
     "evidence:read", "finance:read", "reports:read",
   ],
