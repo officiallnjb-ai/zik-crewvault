@@ -57,6 +57,20 @@ export async function GET(request: Request) {
       project: { select: { id: true, name: true, status: true } },
       budget: { select: { id: true, name: true, amount: true, currency: true, status: true } },
       assignee: { select: { id: true, role: true, status: true, user: { select: { name: true, email: true } } } },
+      allocations: {
+        where: employee
+          ? { organizationId, status: "APPROVED", recipientId: access.membershipId }
+          : {},
+        select: {
+          id: true,
+          amount: true,
+          currency: true,
+          purpose: true,
+          approvedAt: true,
+          ...(employee ? {} : { recipientId: true }),
+        },
+        orderBy: { approvedAt: "desc" },
+      },
     },
     orderBy: [{ dueAt: "asc" }, { createdAt: "desc" }],
   });
@@ -65,7 +79,19 @@ export async function GET(request: Request) {
     tasks: tasks.map((task) => ({
       ...task,
       budgetAmount: task.budgetAmount?.toString() ?? null,
-      budget: task.budget ? { ...task.budget, amount: task.budget.amount.toString() } : null,
+      // Employees receive only task-level funding explicitly approved for them.
+      budget: employee || !task.budget
+        ? null
+        : { ...task.budget, amount: task.budget.amount.toString() },
+      allocations: employee
+        ? task.allocations.map((allocation) => ({
+            id: allocation.id,
+            amount: allocation.amount.toString(),
+            currency: allocation.currency,
+            purpose: allocation.purpose,
+            approvedAt: allocation.approvedAt,
+          }))
+        : undefined,
     })),
   });
 }

@@ -36,13 +36,30 @@ export async function GET(request: Request) {
   const result = await authorizeOrganizationAction(organizationId, "projects:read");
   if (!result.allowed) return denied(result.reason);
 
+  if (result.access.role === "EMPLOYEE") {
+    const projects = await prisma.project.findMany({
+      where: {
+        organizationId,
+        tasks: { some: { assignedToId: result.access.membershipId } },
+      },
+      select: {
+        id: true,
+        name: true,
+        description: true,
+        status: true,
+        startDate: true,
+        endDate: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+      orderBy: { createdAt: "desc" },
+    });
+
+    return NextResponse.json({ projects });
+  }
+
   const projects = await prisma.project.findMany({
-    where: {
-      organizationId,
-      ...(result.access.role === "EMPLOYEE"
-        ? { tasks: { some: { assignedToId: result.access.membershipId } } }
-        : {}),
-    },
+    where: { organizationId },
     include: {
       _count: { select: { tasks: true, budgets: true } },
       budgets: {

@@ -1,5 +1,5 @@
-import { WorkspacePage } from "@/components/workspace-page";
+import { EvidenceWorkspace } from "@/components/evidence-workspace";
 
 export default function Page() {
-  return <WorkspacePage page="evidence" />;
+  return <EvidenceWorkspace />;
 }
