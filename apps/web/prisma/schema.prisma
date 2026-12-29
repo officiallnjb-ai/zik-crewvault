@@ -130,8 +130,9 @@ model User {
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
-  memberships Membership[]
-  sessions    Session[]
+  memberships             Membership[]
+  sessions                Session[]
+  emailVerificationTokens EmailVerificationToken[]
 }
 
 model Session {
@@ -587,18 +588,23 @@ model LoginRateLimit {
 }
 
 model OrganizationInvitation {
-  id                    String       @id @default(cuid())
-  organizationId        String
-  invitedByMembershipId String
-  email                 String
-  role                  MemberRole
-  tokenHash             String       @unique
-  expiresAt             DateTime
-  acceptedAt            DateTime?
-  revokedAt             DateTime?
-  createdAt             DateTime     @default(now())
-  organization          Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  invitedBy             Membership   @relation(fields: [invitedByMembershipId], references: [id], onDelete: Restrict)
+  id                      String                   @id @default(cuid())
+  organizationId          String
+  invitedByMembershipId   String
+  email                   String
+  role                    MemberRole
+  tokenHash               String                   @unique
+  expiresAt               DateTime
+  acceptedAt              DateTime?
+  revokedAt               DateTime?
+  createdAt               DateTime                 @default(now())
+  organization            Organization             @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  invitedBy               Membership               @relation(fields: [invitedByMembershipId], references: [id], onDelete: Restrict)
+  emailVerificationTokens EmailVerificationToken[]
+  deliveryStatus          String                   @default("NOT_CONFIGURED")
+  deliveryMessageId       String?
+  deliveryError           String?
+  deliveredAt             DateTime?
 
   @@index([organizationId, email])
   @@index([organizationId, expiresAt])
@@ -616,4 +622,19 @@ model FinancialLedgerJournal {
   entries      FinancialLedgerEntry[]
 
   @@index([organizationId, createdAt])
+}
+
+model EmailVerificationToken {
+  id           String                 @id @default(cuid())
+  userId       String
+  invitationId String
+  tokenHash    String                 @unique
+  expiresAt    DateTime
+  consumedAt   DateTime?
+  createdAt    DateTime               @default(now())
+  user         User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  invitation   OrganizationInvitation @relation(fields: [invitationId], references: [id], onDelete: Cascade)
+
+  @@index([userId, invitationId])
+  @@index([expiresAt])
 }

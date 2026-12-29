@@ -16,6 +16,9 @@ type Invitation = {
   role: string;
   expiresAt: string;
   createdAt: string;
+  deliveryStatus?: string;
+  deliveredAt?: string | null;
+  deliveryError?: string | null;
 };
 
 const roles = ["ADMIN", "MANAGER", "FINANCE", "EMPLOYEE", "VIEWER"];
@@ -147,7 +150,7 @@ export function TeamManagement() {
       );
       setInviteUrl(data.invitationUrl);
       setEmail("");
-      setNotice("Invitation created. Copy the link and send it to the recipient; email delivery is not configured.");
+      setNotice(data.delivery === "SENT" ? "Invitation created and sent to the invited work email. Keep the link as a fallback." : data.delivery === "NOT_CONFIGURED" ? "Invitation created. Email delivery is not configured; copy and send the link securely." : "Invitation created, but email delivery failed. Copy and send the link securely.");
       await refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Invitation failed.");
@@ -328,7 +331,7 @@ export function TeamManagement() {
 
       <section className={panel}>
         <h2 className="font-semibold text-white">Invite a team member</h2>
-        <p className="mt-1 text-xs text-white/50">Invitation links expire after seven days. The recipient must sign in using the invited email address.</p>
+        <p className="mt-1 text-xs text-white/50">Invitation links expire after seven days. We email the invited work address automatically when delivery is configured. Recipients verify that address before joining.</p>
 
         <form onSubmit={createInvitation} className="mt-4 grid gap-3 md:grid-cols-[1fr_190px_auto]">
           <input className={field} type="email" required maxLength={254} placeholder="person@example.com" value={email} onChange={(event) => setEmail(event.target.value)} />
@@ -357,7 +360,7 @@ export function TeamManagement() {
             <div key={invitation.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 p-3">
               <div>
                 <p className="text-sm text-white">{invitation.email}</p>
-                <p className="mt-1 text-xs text-white/45">{invitation.role} · Expires {new Date(invitation.expiresAt).toLocaleDateString()}</p>
+                <p className="mt-1 text-xs text-white/45">{invitation.role} · Expires {new Date(invitation.expiresAt).toLocaleDateString()}</p><p className="mt-1 text-xs text-lime-300">Email: {invitation.deliveryStatus ?? "UNKNOWN"}</p>
               </div>
               <button className={secondary} disabled={busy} onClick={() => void revokeInvitation(invitation)}>Revoke</button>
             </div>

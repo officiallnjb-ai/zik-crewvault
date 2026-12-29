@@ -21,6 +21,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Invalid invitation" }, { status: 400 });
   }
 
+  if (!user.emailVerifiedAt) return NextResponse.json({ error: "Verify your email before accepting this invitation." }, { status: 403 });
+
   const tokenHash = createHash("sha256").update(parsed.data.token).digest("hex");
 
   try {

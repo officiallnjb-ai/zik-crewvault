@@ -4,6 +4,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser, hasSameOrigin } from "@/lib/auth";
 import { authorizeOrganizationAction } from "@/lib/authorization";
+import { sendInvitationEmail } from "@/lib/email";
 
 const schema = z.object({
   organizationId: z.string().min(1),
@@ -57,6 +58,9 @@ export async function GET(request: NextRequest) {
       role: true,
       expiresAt: true,
       createdAt: true,
+      deliveryStatus: true,
+      deliveredAt: true,
+      deliveryError: true,
     },
     orderBy: { createdAt: "desc" },
   });
@@ -173,19 +177,10 @@ export async function POST(request: NextRequest) {
       return created;
     });
 
-    return NextResponse.json(
-      {
-        invitation: {
-          id: invitation.id,
-          email,
-          role,
-          expiresAt: invitation.expiresAt,
-        },
-        invitationUrl: `${origin}/invite/accept?token=${rawToken}`,
-        delivery: "NOT_SENT",
-      },
-      { status: 201 },
-    );
+    const invitationUrl = `${origin}/invite/accept?token=${rawToken}`;
+    const delivery = await sendInvitationEmail({ to: email, organization: (await prisma.organization.findUniqueOrThrow({ where: { id: organizationId }, select: { name: true } })).name, role, url: invitationUrl });
+    await prisma.organizationInvitation.update({ where: { id: invitation.id }, data: { deliveryStatus: delivery.status, deliveryMessageId: delivery.messageId ?? null, deliveryError: delivery.error ?? null, deliveredAt: delivery.status === "SENT" ? new Date() : null } });
+    return NextResponse.json({ invitation: { id: invitation.id, email, role, expiresAt: invitation.expiresAt }, invitationUrl, delivery: delivery.status, deliveryError: delivery.error ?? null }, { status: 201 });
   } catch (error) {
     if (
       typeof error === "object" &&
