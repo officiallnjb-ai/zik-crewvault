@@ -326,7 +326,7 @@ export async function POST(request: Request) {
     });
 
     return created;
-  });
+  }, { isolationLevel: "Serializable" });
 
   return NextResponse.json(
     { allocation: serializeAllocation(allocation) },
