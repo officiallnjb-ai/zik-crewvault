@@ -86,16 +86,35 @@ export function TeamManagement() {
 
     async function initialise() {
       try {
-        const data = await request<{ user?: { memberships?: Array<{ organizationId: string; role: string; status: string }> }; memberships?: Array<{ organizationId: string; role: string; status: string }> }>("/api/auth/me");
-        const current = data.user ?? data;
-        const membership = current.memberships?.find((item) => item.status === "ACTIVE");
+        const data = await request<{
+          authenticated: boolean;
+          user?: {
+            memberships?: Array<{
+              id: string;
+              role: string;
+              status: string;
+              organization: {
+                id: string;
+                name: string;
+                currency: string;
+              };
+            }>;
+          };
+        }>("/api/auth/me");
 
-        if (!membership) throw new Error("No active organisation membership was found.");
+        const membership = data.user?.memberships?.find(
+          (item) => item.status === "ACTIVE" && item.organization?.id,
+        );
+
+        if (!membership) {
+          throw new Error("No active organisation membership was found for this account.");
+        }
         if (!active) return;
 
-        setOrganizationId(membership.organizationId);
+        const activeOrganizationId = membership.organization.id;
+        setOrganizationId(activeOrganizationId);
         setMyRole(membership.role);
-        await load(membership.organizationId);
+        await load(activeOrganizationId);
       } catch (err) {
         if (active) setError(err instanceof Error ? err.message : "Unable to load your organisation.");
       } finally {
