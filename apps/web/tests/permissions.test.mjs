@@ -84,3 +84,35 @@ test("read-all roles can read tasks without being assigned", () => {
   }
   assert.equal(decideTaskAccess("FINANCE", "finance-member", "worker-member", "read"), false);
 });
+
+test("allocation requests are separate from financial approval", () => {
+  for (const role of roles) {
+    const canRequest = ["OWNER", "ADMIN", "MANAGER", "FINANCE"].includes(role);
+    const canApprove = ["OWNER", "FINANCE"].includes(role);
+
+    assert.equal(hasPermission(role, "allocations:request"), canRequest);
+    assert.equal(hasPermission(role, "finance:manage"), canApprove);
+  }
+});
+
+test("managers can read budgets and request allocations without ledger access", () => {
+  assert.equal(hasPermission("MANAGER", "budgets:read"), true);
+  assert.equal(hasPermission("MANAGER", "allocations:request"), true);
+  assert.equal(hasPermission("MANAGER", "finance:read"), false);
+  assert.equal(hasPermission("MANAGER", "finance:manage"), false);
+});
+
+test("employees and viewers cannot request or approve allocations", () => {
+  for (const role of ["EMPLOYEE", "VIEWER"]) {
+    assert.equal(hasPermission(role, "allocations:request"), false);
+    assert.equal(hasPermission(role, "finance:manage"), false);
+  }
+});
+
+test("admin and manager can request but cannot approve allocations", () => {
+  for (const role of ["ADMIN", "MANAGER"]) {
+    assert.equal(hasPermission(role, "allocations:request"), true);
+    assert.equal(hasPermission(role, "finance:manage"), false);
+    assert.equal(hasPermission(role, "budgets:approve"), false);
+  }
+});

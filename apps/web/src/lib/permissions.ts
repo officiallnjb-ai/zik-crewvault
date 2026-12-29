@@ -5,6 +5,7 @@ export type Permission =
   | "organization:manage" | "members:manage"
   | "projects:read" | "projects:create" | "projects:update" | "projects:approve"
   | "budgets:read" | "budgets:create" | "budgets:approve"
+  | "allocations:request"
   | "tasks:read_all" | "tasks:read_assigned" | "tasks:create" | "tasks:assign"
   | "tasks:update_assigned" | "tasks:review"
   | "evidence:read" | "evidence:submit" | "evidence:review"
@@ -16,6 +17,7 @@ export const ROLE_PERMISSIONS = {
     "organization:manage", "members:manage",
     "projects:read", "projects:create", "projects:update", "projects:approve",
     "budgets:read", "budgets:create", "budgets:approve",
+    "allocations:request",
     "tasks:read_all", "tasks:create", "tasks:assign", "tasks:review",
     "evidence:read", "evidence:review",
     "finance:read", "finance:manage", "cards:manage",
@@ -24,19 +26,20 @@ export const ROLE_PERMISSIONS = {
   ADMIN: [
     "members:manage",
     "projects:read", "projects:create", "projects:update",
-    "budgets:read", "budgets:create",
+    "budgets:read", "budgets:create", "allocations:request",
     "tasks:read_all", "tasks:create", "tasks:assign",
     "evidence:read", "finance:read", "reports:read", "audit:read",
   ],
   MANAGER: [
     "projects:read", "projects:create", "projects:update",
-    "budgets:read", "budgets:create",
+    "budgets:read", "budgets:create", "allocations:request",
     "tasks:read_all", "tasks:create", "tasks:assign", "tasks:review",
     "evidence:read", "evidence:review", "reports:read",
   ],
   FINANCE: [
     "projects:read", "budgets:read",
     "evidence:read", "finance:read", "finance:manage",
+    "allocations:request",
     "reports:read", "audit:read",
   ],
   EMPLOYEE: [

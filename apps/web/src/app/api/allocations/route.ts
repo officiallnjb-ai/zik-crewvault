@@ -127,19 +127,11 @@ export async function POST(request: Request) {
 
   const data = parsed.data;
 
-  // Operational managers/admins can request allocations.
-  // Finance can also create requests through its finance permission.
-  let result = await authorizeOrganizationAction(
+  // Requesting an allocation is separate from approving one.
+  const result = await authorizeOrganizationAction(
     data.organizationId,
-    "budgets:create",
+    "allocations:request",
   );
-
-  if (!result.allowed) {
-    result = await authorizeOrganizationAction(
-      data.organizationId,
-      "finance:manage",
-    );
-  }
 
   if (!result.allowed) return denied(result.reason);
 

@@ -87,8 +87,9 @@ export function FinanceWorkspace() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
-  const canRequest = ["OWNER", "ADMIN", "FINANCE"].includes(role);
+  const canRequest = ["OWNER", "ADMIN", "MANAGER", "FINANCE"].includes(role);
   const canDecide = ["OWNER", "FINANCE"].includes(role);
+  const canViewLedger = ["OWNER", "ADMIN", "FINANCE", "VIEWER"].includes(role);
 
   const load = useCallback(async () => {
     try {
@@ -332,6 +333,7 @@ export function FinanceWorkspace() {
         )}
       </section>
 
+      {canViewLedger && (
       <section className="workspace-panel">
         <h2>Ledger activity</h2>
         <p>Posted accounting entries. Each approved allocation is represented by a balanced journal.</p>
@@ -357,6 +359,7 @@ export function FinanceWorkspace() {
           </div>
         )}
       </section>
+      )}
       <p className="muted-note">
         Allocation approval records an internal budget decision. It does not itself fund or
         restrict a payment-provider card.

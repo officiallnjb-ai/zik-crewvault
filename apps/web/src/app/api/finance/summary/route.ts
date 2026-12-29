@@ -12,8 +12,14 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "organizationId is required." }, { status: 400 });
   }
 
-  const access = await authorizeOrganizationAction(organizationId, "finance:read");
+  // Budget visibility is distinct from access to the financial ledger.
+  const access = await authorizeOrganizationAction(organizationId, "budgets:read");
   if (!access.allowed) return denied(access.reason);
+
+  const financeAccess = await authorizeOrganizationAction(
+    organizationId,
+    "finance:read",
+  );
 
   try {
     const [budgets, allocations, ledgerEntries] = await Promise.all([
@@ -49,22 +55,24 @@ export async function GET(request: Request) {
           approvedAt: true,
         },
       }),
-      prisma.financialLedgerEntry.findMany({
-        where: { organizationId },
-        orderBy: { occurredAt: "desc" },
-        take: 200,
-        select: {
-          id: true,
-          journalId: true,
-          accountCode: true,
-          entryType: true,
-          direction: true,
-          amount: true,
-          currency: true,
-          description: true,
-          occurredAt: true,
-        },
-      }),
+      financeAccess.allowed
+        ? prisma.financialLedgerEntry.findMany({
+            where: { organizationId },
+            orderBy: { occurredAt: "desc" },
+            take: 200,
+            select: {
+              id: true,
+              journalId: true,
+              accountCode: true,
+              entryType: true,
+              direction: true,
+              amount: true,
+              currency: true,
+              description: true,
+              occurredAt: true,
+            },
+          })
+        : Promise.resolve([]),
     ]);
 
     const budgetTotals = budgets.map((budget) => {
