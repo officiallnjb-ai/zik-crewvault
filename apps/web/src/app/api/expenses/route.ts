@@ -38,6 +38,23 @@ export async function GET(request: NextRequest) {
 
   const expenses = await prisma.expense.findMany({
     where,
+    select: {
+      id: true,
+      projectId: true,
+      taskId: true,
+      budgetId: true,
+      amount: true,
+      currency: true,
+      category: true,
+      description: true,
+      spentAt: true,
+      status: true,
+      createdAt: true,
+      updatedAt: true,
+      receiptFileName: true,
+      reviewNote: true,
+      decisionNote: true,
+    },
     orderBy: { createdAt: "desc" },
     take: 200,
   });
@@ -128,7 +145,23 @@ export async function POST(request: NextRequest) {
   const existing = await prisma.expense.findUnique({
     where: { organizationId_idempotencyKey: { organizationId, idempotencyKey } },
   });
-  if (existing) return NextResponse.json({ expense: existing, replayed: true });
+  if (existing) {
+    const sameRequest =
+      existing.submittedById === auth.access.membershipId &&
+      Number(existing.amount) === Number(amount) &&
+      existing.currency === currency &&
+      existing.category === category &&
+      existing.description === description &&
+      existing.spentAt.getTime() === spentAt.getTime() &&
+      existing.projectId === projectId &&
+      existing.taskId === taskId &&
+      existing.budgetId === budgetId;
+
+    if (!sameRequest) {
+      return fail("This idempotency key was already used for a different expense submission.", 409);
+    }
+    return NextResponse.json({ expense: existing, replayed: true });
+  }
 
   const receipt = form.get("receipt");
   let storageKey: string | null = null;
@@ -147,7 +180,7 @@ export async function POST(request: NextRequest) {
     receiptMime = receipt.type;
     receiptHash = createHash("sha256").update(bytes).digest("hex");
     await mkdir(STORAGE_ROOT, { recursive: true, mode: 0o700 });
-    await writeFile(join(STORAGE_ROOT, storageKey), bytes, { mode: 0o600, flag: "wx" });
+    await writeFile(join(/*turbopackIgnore: true*/ STORAGE_ROOT, storageKey), bytes, { mode: 0o600, flag: "wx" });
   } else if (receipt && !(receipt instanceof File)) {
     return fail("Invalid receipt upload.");
   }
@@ -197,11 +230,27 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ expense }, { status: 201 });
   } catch (error) {
-    if (storageKey) await unlink(join(STORAGE_ROOT, storageKey)).catch(() => undefined);
+    if (storageKey) await unlink(join(/*turbopackIgnore: true*/ STORAGE_ROOT, storageKey)).catch(() => undefined);
     const duplicate = await prisma.expense.findUnique({
       where: { organizationId_idempotencyKey: { organizationId, idempotencyKey } },
     }).catch(() => null);
-    if (duplicate) return NextResponse.json({ expense: duplicate, replayed: true });
+    if (duplicate) {
+      const sameRequest =
+        duplicate.submittedById === auth.access.membershipId &&
+        Number(duplicate.amount) === Number(amount) &&
+        duplicate.currency === currency &&
+        duplicate.category === category &&
+        duplicate.description === description &&
+        duplicate.spentAt.getTime() === spentAt.getTime() &&
+        duplicate.projectId === projectId &&
+        duplicate.taskId === taskId &&
+        duplicate.budgetId === budgetId;
+
+      if (sameRequest) {
+        return NextResponse.json({ expense: duplicate, replayed: true });
+      }
+      return fail("This idempotency key was already used for a different expense submission.", 409);
+    }
     console.error("Expense submission failed:", error);
     return fail("Unable to save expense submission.", 500);
   }
