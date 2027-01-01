@@ -1,12 +1,12 @@
 
 import { createHash, randomBytes } from "node:crypto";
-import { mkdir, writeFile, unlink } from "node:fs/promises";
-import { join, resolve } from "node:path";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { authorizeOrganizationAction } from "@/lib/authorization";
 import { hasSameOrigin } from "@/lib/auth";
+import { deletePrivateObject, putPrivateObject } from "@/lib/object-storage";
 import { hasValidEvidenceSignature } from "@/lib/evidence-validation";
+import { resolveExpenseTransition } from "@/lib/expense-approval-history";
 import {
   MAX_RECEIPT_SIZE,
   parseExpenseAmount,
@@ -14,11 +14,7 @@ import {
   validExpenseText,
 } from "@/lib/expense-validation";
 
-const STORAGE_ROOT = resolve(
-  /*turbopackIgnore: true*/
-  process.env.CREWVAULT_EXPENSE_DIR ||
-    "/home/boxd/.local/share/zik-crewvault/expenses",
-);
+export const runtime = "nodejs";
 
 function fail(error: string, status = 400) {
   return NextResponse.json({ error }, { status });
@@ -175,12 +171,17 @@ export async function POST(request: NextRequest) {
     if (!hasValidEvidenceSignature(receipt.type, bytes)) {
       return fail("Unsupported or invalid receipt file. Use PDF, PNG, JPEG, WebP, or plain text.");
     }
-    storageKey = randomBytes(32).toString("hex");
+    const objectKey = randomBytes(32).toString("hex");
+    storageKey = objectKey;
     receiptName = sanitizeReceiptName(receipt.name);
     receiptMime = receipt.type;
     receiptHash = createHash("sha256").update(bytes).digest("hex");
-    await mkdir(STORAGE_ROOT, { recursive: true, mode: 0o700 });
-    await writeFile(join(/*turbopackIgnore: true*/ STORAGE_ROOT, storageKey), bytes, { mode: 0o600, flag: "wx" });
+    try {
+      await putPrivateObject("expenses", objectKey, bytes, receipt.type);
+    } catch (error) {
+      console.error("Receipt object upload failed:", error);
+      return fail("Private file storage is temporarily unavailable.", 503);
+    }
   } else if (receipt && !(receipt instanceof File)) {
     return fail("Invalid receipt upload.");
   }
@@ -207,6 +208,18 @@ export async function POST(request: NextRequest) {
         },
       });
 
+      await tx.expenseApprovalEvent.create({
+        data: {
+          expenseId: created.id,
+          organizationId,
+          actorMembershipId: auth.access.membershipId,
+          actorRole: auth.access.role,
+          action: "SUBMITTED",
+          previousStatus: null,
+          newStatus: "SUBMITTED",
+        },
+      });
+
       await tx.auditEvent.create({
         data: {
           organizationId,
@@ -230,7 +243,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ expense }, { status: 201 });
   } catch (error) {
-    if (storageKey) await unlink(join(/*turbopackIgnore: true*/ STORAGE_ROOT, storageKey)).catch(() => undefined);
+    if (storageKey) await deletePrivateObject("expenses", storageKey).catch((cleanupError) => console.error("Receipt object cleanup failed:", cleanupError));
     const duplicate = await prisma.expense.findUnique({
       where: { organizationId_idempotencyKey: { organizationId, idempotencyKey } },
     }).catch(() => null);
@@ -275,6 +288,7 @@ export async function PATCH(request: NextRequest) {
 
   const permission = action === "review" ? "expenses:review" : "finance:manage";
   if (!["review", "approve", "reject"].includes(String(action))) return fail("Invalid expense action.");
+  const expenseAction = action as "review" | "approve" | "reject";
 
   const auth = await authorizeOrganizationAction(organizationId, permission);
   if (!auth.allowed) return fail("Not authorized to perform this expense action.", 403);
@@ -283,9 +297,6 @@ export async function PATCH(request: NextRequest) {
   }
   if (note.length > 500) return fail("Note is too long.");
 
-  const expectedStatus = "REVIEWED";
-  const nextStatus = action === "review" ? "REVIEWED" : action === "approve" ? "APPROVED" : "REJECTED";
-
   try {
     const result = await prisma.$transaction(async (tx) => {
       const before = await tx.expense.findFirst({
@@ -293,12 +304,9 @@ export async function PATCH(request: NextRequest) {
       });
       if (!before) throw new Error("EXPENSE_NOT_FOUND");
 
-      if (action === "review" && before.status !== "SUBMITTED") {
-        throw new Error("EXPENSE_INVALID_STATE");
-      }
-      if (action !== "review" && before.status !== expectedStatus) {
-        throw new Error("EXPENSE_MUST_BE_REVIEWED_FIRST");
-      }
+      const transition = resolveExpenseTransition(before.status, expenseAction);
+      if (!transition && expenseAction === "review") throw new Error("EXPENSE_INVALID_STATE");
+      if (!transition) throw new Error("EXPENSE_MUST_BE_REVIEWED_FIRST");
 
       const changed = await tx.expense.updateMany({
         where: {
@@ -314,7 +322,7 @@ export async function PATCH(request: NextRequest) {
               reviewNote: note || null,
             }
           : {
-              status: nextStatus,
+              status: transition.newStatus,
               decidedById: auth.access.membershipId,
               decidedAt: new Date(),
               decisionNote: note || null,
@@ -324,6 +332,19 @@ export async function PATCH(request: NextRequest) {
 
       const after = await tx.expense.findFirstOrThrow({
         where: { id: expenseId, organizationId },
+      });
+
+      await tx.expenseApprovalEvent.create({
+        data: {
+          expenseId,
+          organizationId,
+          actorMembershipId: auth.access.membershipId,
+          actorRole: auth.access.role,
+          action: transition.eventAction,
+          previousStatus: transition.previousStatus,
+          newStatus: transition.newStatus,
+          note: note || null,
+        },
       });
 
       await tx.auditEvent.create({

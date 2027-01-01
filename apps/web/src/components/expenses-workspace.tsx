@@ -12,10 +12,20 @@ type Expense = {
   spentAt: string;
   status: string;
   createdAt: string;
-  receiptStorageKey?: string | null;
   receiptFileName?: string | null;
   reviewNote?: string | null;
   decisionNote?: string | null;
+};
+
+type ApprovalEvent = {
+  id: string;
+  action: string;
+  actorRole: string;
+  previousStatus: string | null;
+  newStatus: string;
+  note: string | null;
+  createdAt: string;
+  actor?: { user?: { name?: string | null } };
 };
 
 type Session = {
@@ -40,6 +50,8 @@ export function ExpensesWorkspace() {
   const [organizationId, setOrganizationId] = useState("");
   const [role, setRole] = useState("");
   const [expenses, setExpenses] = useState<Expense[]>([]);
+  const [historyExpenseId, setHistoryExpenseId] = useState("");
+  const [history, setHistory] = useState<ApprovalEvent[]>([]);
   const [amount, setAmount] = useState("");
   const [currency, setCurrency] = useState("USD");
   const [category, setCategory] = useState("Transport");
@@ -117,6 +129,20 @@ export function ExpensesWorkspace() {
       setError(cause instanceof Error ? cause.message : "Expense submission failed.");
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function loadHistory(id: string) {
+    setError("");
+    setHistoryExpenseId(id);
+    try {
+      const response = await fetch(`/api/expenses/${encodeURIComponent(id)}/history?organizationId=${encodeURIComponent(organizationId)}`, { cache: "no-store" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error ?? "Unable to load expense history.");
+      setHistory(data.events as ApprovalEvent[]);
+    } catch (cause) {
+      setHistory([]);
+      setError(cause instanceof Error ? cause.message : "Unable to load expense history.");
     }
   }
 
@@ -223,7 +249,7 @@ export function ExpensesWorkspace() {
                     <td><strong>{item.category}</strong><br />{item.description}</td>
                     <td>{money(item.amount, item.currency)}</td>
                     <td><span className={`status-${item.status.toLowerCase()}`}>{item.status}</span></td>
-                    <td>{item.receiptStorageKey && role !== "VIEWER"
+                    <td>{item.receiptFileName && role !== "VIEWER"
                       ? <a href={`/api/expenses/${encodeURIComponent(item.id)}/receipt`}>View receipt</a>
                       : "—"}</td>
                     <td>
@@ -241,6 +267,7 @@ export function ExpensesWorkspace() {
                       )}
                       {item.reviewNote && <small>Review: {item.reviewNote}</small>}
                       {item.decisionNote && <small>Decision: {item.decisionNote}</small>}
+                      <button type="button" disabled={busy} onClick={() => void loadHistory(item.id)}>History</button>
                     </td>
                   </tr>
                 ))}
@@ -249,6 +276,19 @@ export function ExpensesWorkspace() {
           </div>
         )}
       </section>
+
+      {historyExpenseId && (
+        <section className="workspace-panel">
+          <div className="panel-heading"><h2>Approval history</h2><button type="button" onClick={() => { setHistoryExpenseId(""); setHistory([]); }}>Close</button></div>
+          {history.length === 0 ? <p>No history events are available for this expense.</p> : (
+            <ol>{history.map((event) => <li key={event.id}>
+              <strong>{event.action}</strong> · {event.actor?.user?.name ?? event.actorRole} · {new Date(event.createdAt).toLocaleString()}
+              {event.previousStatus && ` · ${event.previousStatus} → ${event.newStatus}`}
+              {event.note && <p>{event.note}</p>}
+            </li>)}</ol>
+          )}
+        </section>
+      )}
     </div>
   );
 }

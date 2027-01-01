@@ -1,0 +1,56 @@
+name: CREWVAULT CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Test, lint, and production build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: apps/web
+    env:
+      # Build-only placeholders. GitHub Actions must never use production credentials.
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/crewvault?schema=public
+      DIRECT_URL: postgresql://postgres:postgres@127.0.0.1:5432/crewvault?schema=public
+      AUTH_SECRET: crewvault-ci-only-placeholder-secret-not-for-production
+      APP_ORIGIN: http://localhost:3000
+      AWS_ENDPOINT_URL_S3: https://storage.invalid
+      AWS_REGION: eu-central-1
+      AWS_ACCESS_KEY_ID: ci-placeholder-access-key
+      AWS_SECRET_ACCESS_KEY: ci-placeholder-secret-key
+      AWS_BUCKET_NAME: crewvault-private
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24.24.0
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Generate Prisma client
+        run: npx prisma generate --config prisma7.config.ts
+
+      - name: Run automated tests
+        run: npm test
+
+      - name: Run ESLint
+        run: npm run lint
+
+      - name: Build production application
+        run: npm run build

@@ -173,6 +173,7 @@ model Organization {
   ledgerEntries  FinancialLedgerEntry[]
   notifications  Notification[]
   ledgerJournals FinancialLedgerJournal[]
+  expenseApprovalEvents ExpenseApprovalEvent[]
 }
 
 model Membership {
@@ -203,6 +204,7 @@ model Membership {
   ledgerEntries       FinancialLedgerEntry[] @relation("LedgerActor")
   approvalDecisions   ApprovalDecision[]
   notifications       Notification[]
+  expenseApprovalEvents ExpenseApprovalEvent[] @relation("ExpenseApprovalActor")
 
   @@unique([organizationId, userId])
   @@index([userId])
@@ -679,4 +681,26 @@ model Expense {
   @@index([projectId])
   @@index([taskId])
   @@index([budgetId])
+  approvalEvents ExpenseApprovalEvent[]
+}
+
+
+model ExpenseApprovalEvent {
+  id                 String        @id @default(cuid())
+  expenseId          String
+  organizationId     String
+  actorMembershipId  String
+  actorRole          MemberRole
+  action             String
+  previousStatus     ExpenseStatus?
+  newStatus          ExpenseStatus
+  note               String?
+  createdAt          DateTime      @default(now())
+
+  expense      Expense     @relation(fields: [expenseId], references: [id], onDelete: Cascade)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  actor        Membership  @relation("ExpenseApprovalActor", fields: [actorMembershipId], references: [id], onDelete: Restrict)
+
+  @@index([organizationId, expenseId, createdAt])
+  @@index([actorMembershipId, createdAt])
 }

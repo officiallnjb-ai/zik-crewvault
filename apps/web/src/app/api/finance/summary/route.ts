@@ -22,7 +22,7 @@ export async function GET(request: Request) {
   );
 
   try {
-    const [budgets, allocations, ledgerEntries] = await Promise.all([
+    const [budgets, allocations, ledgerEntries, expenses] = await Promise.all([
       prisma.budget.findMany({
         where: { organizationId },
         orderBy: { createdAt: "desc" },
@@ -73,6 +73,12 @@ export async function GET(request: Request) {
             },
           })
         : Promise.resolve([]),
+      prisma.expense.groupBy({
+        by: ["status", "currency"],
+        where: { organizationId },
+        _count: { _all: true },
+        _sum: { amount: true },
+      }),
     ]);
 
     const budgetTotals = budgets.map((budget) => {
@@ -115,6 +121,12 @@ export async function GET(request: Request) {
         amount: item.amount.toString(),
       })),
       totals,
+      expenses: expenses.map((item) => ({
+        status: item.status,
+        currency: item.currency,
+        count: item._count._all,
+        total: (item._sum.amount ?? 0).toString(),
+      })),
     });
   } catch {
     return NextResponse.json(

@@ -1,5 +1,5 @@
-import { WorkspacePage } from "@/components/workspace-page";
+import { DataWorkspace } from "@/components/data-workspaces";
 
 export default function Page() {
-  return <WorkspacePage page="reports" />;
+  return <DataWorkspace mode="reports" />;
 }

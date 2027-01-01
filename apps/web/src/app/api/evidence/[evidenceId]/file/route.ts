@@ -1,11 +1,11 @@
-import { readFile } from "node:fs/promises";
-import { join, resolve } from "node:path";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { authorizeOrganizationAction, getActiveOrganizationMembership } from "@/lib/authorization";
+import { getPrivateObject } from "@/lib/object-storage";
+
+export const runtime = "nodejs";
 
 
-const STORAGE_ROOT = resolve(/*turbopackIgnore: true*/ process.env.CREWVAULT_EVIDENCE_DIR || "/home/boxd/.local/share/zik-crewvault/evidence");
 
 export async function GET(
   _request: Request,
@@ -45,9 +45,10 @@ export async function GET(
     return NextResponse.json({ error: "Stored evidence reference is invalid." }, { status: 500 });
   }
 
-  let bytes: Buffer;
-  try { bytes = await readFile(join(/*turbopackIgnore: true*/ STORAGE_ROOT, evidence.storageKey)); }
-  catch { return NextResponse.json({ error: "Evidence file is unavailable." }, { status: 404 }); }
+  let bytes: Buffer | null;
+  try { bytes = await getPrivateObject("evidence", evidence.storageKey); }
+  catch (error) { console.error("Evidence download failed:", error); return NextResponse.json({ error: "Evidence file is temporarily unavailable." }, { status: 503 }); }
+  if (!bytes) return NextResponse.json({ error: "Evidence file is unavailable." }, { status: 404 });
 
   const safeFileName = evidence.fileName.replace(/["\\\r\n]/g, "_");
   return new Response(new Uint8Array(bytes), {

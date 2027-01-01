@@ -63,3 +63,24 @@ test("calculates remaining budget without floating-point arithmetic", () => {
   assert.equal(availableBudgetMinor(100000, 100000), 0);
   assert.equal(availableBudgetMinor(100000, 120000), -20000);
 });
+
+test("reconciles balanced and unbalanced journals independently per currency", async () => {
+  const { reconcileJournalPostings } = await import("../src/lib/financial-validation.ts");
+  const results = reconcileJournalPostings([
+    { journalId: "j1", currency: "USD", direction: "DEBIT", amount: "10.00" },
+    { journalId: "j1", currency: "USD", direction: "CREDIT", amount: "10.00" },
+    { journalId: "j2", currency: "NGN", direction: "DEBIT", amount: "15.00" },
+    { journalId: "j2", currency: "NGN", direction: "CREDIT", amount: "14.99" },
+  ]);
+  assert.deepEqual(results.map((item) => item.balanced), [true, false]);
+});
+
+test("reconciliation rejects invalid amounts and malformed currencies", async () => {
+  const { reconcileJournalPostings } = await import("../src/lib/financial-validation.ts");
+  assert.throws(() => reconcileJournalPostings([
+    { journalId: "j1", currency: "USD", direction: "DEBIT", amount: "1.001" },
+  ]));
+  assert.throws(() => reconcileJournalPostings([
+    { journalId: "j1", currency: "US", direction: "DEBIT", amount: "1.00" },
+  ]));
+});

@@ -1,24 +1,9 @@
-# Stage 6 — Organization operations
+# Stage 6 — Operations and evidence
 
-## Implemented in this source patch
+Stage 6 introduced task execution, employee evidence submission and manager review. Evidence uploads use server-generated object keys, a 10 MB size limit, MIME/signature checks, SHA-256 digests, authenticated downloads and audit events. Employees can read only evidence they uploaded for tasks currently assigned to them. Owner and manager roles can review evidence; finance can read evidence but cannot review it.
 
-- Employee task reads are limited to tasks assigned to the active employee membership.
-- Employee task responses omit the linked organization/project budget record. Only task-level `budgetAmount` and approved fund allocations explicitly addressed to that employee and task are returned.
-- Employee project responses contain project basics only; organization-wide budget details and budget/task counts are omitted.
-- Task evidence upload is limited to the assigned employee and uses server-generated storage keys, a 10 MB size limit, MIME/signature checks, SHA-256 digests, private file permissions, and an authenticated download route.
-- Employees can read only evidence they uploaded for tasks currently assigned to them. Owner and manager roles can review evidence; the finance role can read evidence but cannot review it.
-- Evidence review and upload are recorded in the organization audit trail.
+## Current storage configuration
 
-## Private storage deployment requirement
+The earlier VPS implementation used a private local directory. That storage mode is superseded for the Render deployment by the private Neon Object Storage adapter described in `RENDER_NEON_MIGRATION.md`. Render's local filesystem must not be treated as durable evidence storage. The Neon Object Storage bucket must remain private, and downloads must continue through authenticated application routes.
 
-Set `CREWVAULT_EVIDENCE_DIR` to a persistent directory outside the public web root. The default is `/home/boxd/.local/share/zik-crewvault/evidence`. Before starting the app, create it and grant read/write access to the application service account, for example:
-
-```bash
-mkdir -p /home/boxd/.local/share/zik-crewvault/evidence && chmod 700 /home/boxd/.local/share/zik-crewvault/evidence
-```
-
-Do not place this directory under `public/`, `static/`, or any path served directly by the web server. Back it up alongside the database. If the application later moves to multiple app instances, replace local disk storage with shared private object storage before enabling uploads across instances.
-
-## Scope still requiring production acceptance
-
-The source patch does not configure a system service, object-storage provider, antivirus scanner, retention policy, or backup job. Those must not be represented as complete merely because the application stores evidence privately on the VPS filesystem.
+The source patch does not provide antivirus scanning, a retention policy or an automated backup job. Do not represent those controls as implemented unless separately configured and verified.

@@ -1,15 +1,10 @@
 
-import { readFile } from "node:fs/promises";
-import { join, resolve } from "node:path";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getActiveOrganizationMembership } from "@/lib/authorization";
+import { getPrivateObject } from "@/lib/object-storage";
 
-const STORAGE_ROOT = resolve(
-  /*turbopackIgnore: true*/
-  process.env.CREWVAULT_EXPENSE_DIR ||
-    "/home/boxd/.local/share/zik-crewvault/expenses",
-);
+export const runtime = "nodejs";
 
 export async function GET(
   _request: Request,
@@ -34,7 +29,8 @@ export async function GET(
   }
 
   try {
-    const bytes = await readFile(join(STORAGE_ROOT, expense.receiptStorageKey));
+    const bytes = await getPrivateObject("expenses", expense.receiptStorageKey);
+    if (!bytes) return NextResponse.json({ error: "Receipt file is unavailable." }, { status: 404 });
     return new NextResponse(new Uint8Array(bytes), {
       headers: {
         "Content-Type": expense.receiptMimeType || "application/octet-stream",
@@ -43,7 +39,8 @@ export async function GET(
         "X-Content-Type-Options": "nosniff",
       },
     });
-  } catch {
-    return NextResponse.json({ error: "Receipt file is unavailable." }, { status: 404 });
+  } catch (error) {
+    console.error("Receipt download failed:", error);
+    return NextResponse.json({ error: "Receipt file is temporarily unavailable." }, { status: 503 });
   }
 }

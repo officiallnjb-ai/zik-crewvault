@@ -1,15 +1,15 @@
 import { createHash, randomBytes } from "node:crypto";
-import { mkdir, writeFile, unlink } from "node:fs/promises";
-import { join, resolve } from "node:path";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { authorizeTaskAccess, authorizeOrganizationAction, getActiveOrganizationMembership } from "@/lib/authorization";
 import { hasSameOrigin } from "@/lib/auth";
+import { deletePrivateObject, putPrivateObject } from "@/lib/object-storage";
 import { MAX_EVIDENCE_FILE_SIZE, hasValidEvidenceSignature, sanitizeEvidenceFilename } from "@/lib/evidence-validation";
 
+export const runtime = "nodejs";
 
-const STORAGE_ROOT = resolve(/*turbopackIgnore: true*/ process.env.CREWVAULT_EVIDENCE_DIR || "/home/boxd/.local/share/zik-crewvault/evidence");
+
 const REVIEW_SCHEMA = z.object({
   organizationId: z.string().min(1).max(128),
   evidenceId: z.string().min(1).max(128),
@@ -100,10 +100,13 @@ export async function POST(request: Request) {
   }
 
   const storageKey = randomBytes(32).toString("hex");
-  const filePath = join(/*turbopackIgnore: true*/ STORAGE_ROOT, storageKey);
   const sha256 = createHash("sha256").update(bytes).digest("hex");
-  await mkdir(STORAGE_ROOT, { recursive: true, mode: 0o700 });
-  await writeFile(filePath, bytes, { flag: "wx", mode: 0o600 });
+  try {
+    await putPrivateObject("evidence", storageKey, bytes, file.type);
+  } catch (error) {
+    console.error("Evidence object upload failed:", error);
+    return NextResponse.json({ error: "Private file storage is temporarily unavailable." }, { status: 503 });
+  }
 
   try {
     const evidence = await prisma.$transaction(async (tx) => {
@@ -137,7 +140,7 @@ export async function POST(request: Request) {
     });
     return NextResponse.json({ evidence }, { status: 201 });
   } catch (error) {
-    await unlink(filePath).catch(() => undefined);
+    await deletePrivateObject("evidence", storageKey).catch((cleanupError) => console.error("Evidence object cleanup failed:", cleanupError));
     throw error;
   }
 }

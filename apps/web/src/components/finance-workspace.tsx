@@ -46,6 +46,7 @@ type Summary = {
     approved: string;
     pending: string;
   }>;
+  expenses: Array<{ status: string; currency: string; count: number; total: string }>;
 };
 
 type Session = {
@@ -77,7 +78,7 @@ export function FinanceWorkspace() {
   const [organizationId, setOrganizationId] = useState("");
   const [role, setRole] = useState("");
   const [summary, setSummary] = useState<Summary>({
-    budgets: [], allocations: [], ledgerEntries: [], totals: [],
+    budgets: [], allocations: [], ledgerEntries: [], totals: [], expenses: [],
   });
   const [budgetId, setBudgetId] = useState("");
   const [amount, setAmount] = useState("");
@@ -228,6 +229,23 @@ export function FinanceWorkspace() {
                 <small>Awaiting decision: {money(item.pending, item.currency)}</small>
               </div>
             ))}
+          </div>
+        )}
+      </section>
+
+      <section className="workspace-panel">
+        <h2>Expense oversight</h2>
+        {summary.expenses.length === 0 ? <p>No expense submissions have been recorded.</p> : (
+          <div className="table-wrap">
+            <table>
+              <thead><tr><th>Status</th><th>Currency</th><th>Submissions</th><th>Total amount</th></tr></thead>
+              <tbody>{summary.expenses.map((item) => (
+                <tr key={`${item.status}-${item.currency}`}>
+                  <td><span className={statusClass(item.status)}>{item.status}</span></td>
+                  <td>{item.currency}</td><td>{item.count}</td><td>{money(item.total, item.currency)}</td>
+                </tr>
+              ))}</tbody>
+            </table>
           </div>
         )}
       </section>
