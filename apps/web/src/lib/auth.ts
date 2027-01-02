@@ -234,8 +234,29 @@ export function getRequestIp(request: Request): string {
 }
 
 export function hasSameOrigin(request: Request): boolean {
-  return isAllowedRequestOrigin(
-    request.headers.get("origin"),
-    process.env.APP_ORIGIN
-  );
+  const requestOrigin = request.headers.get("origin");
+  const configuredOrigin = process.env.APP_ORIGIN;
+  const allowed = isAllowedRequestOrigin(requestOrigin, configuredOrigin);
+
+  if (!allowed) {
+    const normalize = (value: string | null | undefined) => {
+      if (!value) return null;
+      try {
+        return new URL(value).origin;
+      } catch {
+        return "[invalid-origin]";
+      }
+    };
+
+    console.error("[AUTH_ORIGIN_DIAGNOSTIC_C946199]", {
+      requestOrigin: normalize(requestOrigin),
+      configuredOrigin: normalize(configuredOrigin),
+      hasAppOrigin: Boolean(configuredOrigin),
+      renderCommit: process.env.RENDER_GIT_COMMIT ?? null,
+      renderService: process.env.RENDER_SERVICE_NAME ?? null,
+      renderInstance: process.env.RENDER_INSTANCE_ID ?? null,
+    });
+  }
+
+  return allowed;
 }
