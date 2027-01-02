@@ -7,6 +7,7 @@ import {
 import { promisify } from "node:util";
 import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
+import { isAllowedRequestOrigin } from "@/lib/request-origin";
 
 const scryptAsync = promisify(scrypt);
 
@@ -233,23 +234,8 @@ export function getRequestIp(request: Request): string {
 }
 
 export function hasSameOrigin(request: Request): boolean {
-  const origin = request.headers.get("origin");
-  const configuredOrigin = process.env.APP_ORIGIN;
-  const forwardedHost = request.headers.get("x-forwarded-host");
-  const host = forwardedHost?.split(",")[0].trim()
-    ?? request.headers.get("host");
-
-  if (!origin || !configuredOrigin || !host) return false;
-
-  try {
-    const expected = new URL(configuredOrigin);
-    const actual = new URL(origin);
-
-    return (
-      actual.origin === expected.origin &&
-      host.toLowerCase() === expected.host.toLowerCase()
-    );
-  } catch {
-    return false;
-  }
+  return isAllowedRequestOrigin(
+    request.headers.get("origin"),
+    process.env.APP_ORIGIN
+  );
 }
