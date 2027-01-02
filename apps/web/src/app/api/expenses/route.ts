@@ -14,7 +14,6 @@ import {
   validExpenseText,
 } from "@/lib/expense-validation";
 
-export const runtime = "nodejs";
 
 function fail(error: string, status = 400) {
   return NextResponse.json({ error }, { status });

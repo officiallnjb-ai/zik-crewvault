@@ -3,7 +3,6 @@ import { prisma } from "@/lib/prisma";
 import { authorizeOrganizationAction } from "@/lib/authorization";
 import { reconcileJournalPostings } from "@/lib/financial-validation";
 
-export const runtime = "nodejs";
 
 export async function GET(request: Request) {
   const organizationId = new URL(request.url).searchParams.get("organizationId") || "";

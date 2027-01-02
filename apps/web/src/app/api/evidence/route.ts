@@ -7,7 +7,6 @@ import { hasSameOrigin } from "@/lib/auth";
 import { deletePrivateObject, putPrivateObject } from "@/lib/object-storage";
 import { MAX_EVIDENCE_FILE_SIZE, hasValidEvidenceSignature, sanitizeEvidenceFilename } from "@/lib/evidence-validation";
 
-export const runtime = "nodejs";
 
 
 const REVIEW_SCHEMA = z.object({

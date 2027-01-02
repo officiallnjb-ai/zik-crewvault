@@ -4,7 +4,6 @@ import { prisma } from "@/lib/prisma";
 import { getActiveOrganizationMembership } from "@/lib/authorization";
 import { getPrivateObject } from "@/lib/object-storage";
 
-export const runtime = "nodejs";
 
 export async function GET(
   _request: Request,

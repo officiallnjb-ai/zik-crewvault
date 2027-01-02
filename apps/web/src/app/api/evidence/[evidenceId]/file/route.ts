@@ -3,7 +3,6 @@ import { prisma } from "@/lib/prisma";
 import { authorizeOrganizationAction, getActiveOrganizationMembership } from "@/lib/authorization";
 import { getPrivateObject } from "@/lib/object-storage";
 
-export const runtime = "nodejs";
 
 
 
